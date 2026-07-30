@@ -98,7 +98,7 @@ def norm_set_description(group: str | None, sex: str | None) -> str:
 
 def build(subject: str, out_html: str, front: FrontSection | None = None,
           prof: ProfileSection | None = None, recs: list[dict] | None = None,
-          norm_set: str | None = None) -> str:
+          norm_set: str | None = None, prose_pack: dict | None = None) -> str:
     if front is None and prof is None:
         raise ValueError("report.build needs at least one of front/prof")
     recs = recs or []
@@ -136,6 +136,22 @@ def build(subject: str, out_html: str, front: FrontSection | None = None,
 </div>
 <ul><li>Every face differs between these two — that is normal (Rhodes 1999). They are here to show <i>where</i> your asymmetry number comes from.</li></ul>"""
 
+    prose_html = ""
+    if prose_pack and prose_pack.get("text"):
+        paras = "".join(f"<p>{html.escape(p.strip())}</p>"
+                        for p in prose_pack["text"].split("\n") if p.strip())
+        saw = ("It was also shown the photo." if prose_pack.get("saw_image")
+               else "It was NOT shown the photo — only the measurements above.")
+        prose_html = f"""
+<h2>In plain language</h2>
+<div class="prose">{paras}</div>
+<div class="conf">Written by <b>{html.escape(str(prose_pack.get('model')))}</b> running locally on
+{html.escape(str(prose_pack.get('host')))} — no cloud service was contacted. {saw} It was permitted
+only to restate and connect the findings above, and its output was machine-checked for numbers,
+observations and terms that do not appear in those findings; text that fails that check is discarded
+rather than shown. It is still generated text: the measurements above, not this section, are the
+report.</div>"""
+
     prof_html = ""
     if prof:
         pcards = "".join(_card(fd) for fd in prof.findings)
@@ -172,6 +188,8 @@ ul{{margin:.4em 0;padding-inline-start:20px}} li{{margin:.25em 0;font-size:.92em
 .verdict{{font-size:.92em;margin-top:4px}}
 .conf{{font-size:.8em;color:#889;margin-top:6px;border-top:1px solid #26262e;padding-top:6px}}
 .rec{{background:#1a1a22;border-radius:8px;padding:10px 12px;margin:8px 0;font-size:.95em}}
+.prose{{background:#1a1a22;border-radius:10px;padding:4px 16px;font-size:.97em}}
+.prose p{{margin:.8em 0}}
 .because{{color:#889;font-size:.85em}}
 footer{{color:#667;font-size:.8em;margin-top:32px;text-align:center}}
 </style></head><body><div class="wrap">
@@ -190,6 +208,7 @@ footer{{color:#667;font-size:.8em;margin-top:32px;text-align:center}}
 <ul>{quality}</ul>
 {front_html}
 {prof_html}
+{prose_html}
 <h2>Suggestions (grooming &amp; photography only)</h2>
 {recs_html}
 

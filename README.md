@@ -99,9 +99,29 @@ Honesty rules baked in:
 - The paper's own caution ships with every normed finding: ethnicity/race is a crude
   surrogate for facial form, and a self-declared group is not a biological measurement.
 
-## Roadmap
+## Plain-language prose (opt-in, local LLM)
 
-- Optional local-VLM prose section (ollama) — off by default
+```bash
+faceatlas --front f.jpg --prose --prose-host http://your-ollama:11434
+```
+
+`--prose` adds one short section written by a **local** Ollama model (default
+`qwen3:32b`). It is allowed to do exactly one thing: restate and connect findings
+faceatlas already measured. That is enforced twice — the prompt forbids new claims, and
+then `prose.validate()` rejects output containing any number absent from the findings,
+any forbidden term (surgery, fillers, scores, "flaw"…), or any claim to have observed
+the photo. **Rejected prose is dropped and the report renders without it** rather than
+with unverified text; the validator has adversarial unit tests.
+
+By default the photo is **not** sent to the model — only the findings text. A model that
+can see the face will describe things nothing measured, which is exactly what the
+validator has to throw away. `--prose-image` opts into the vision path anyway.
+
+`--prose` and `--morphs` cache their outputs (`prose.json`, `morphs/`) so they can be
+produced in separate runs; `--refresh` recomputes. That matters on a single-GPU box
+where an LLM and an image model cannot be resident at the same time.
+
+## Roadmap
 - Optional AI "show me" morphs for grooming suggestions via local FLUX Kontext — clearly watermarked as synthetic
 
 ## License
