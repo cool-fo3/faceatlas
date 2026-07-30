@@ -4,7 +4,7 @@ from __future__ import annotations
 import cv2
 import numpy as np
 
-from .landmarks import Face, L
+from .landmarks import Face
 
 C_AXIS = (200, 200, 200)
 C_EYES = (80, 200, 255)

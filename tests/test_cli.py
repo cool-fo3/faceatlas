@@ -4,8 +4,10 @@ from __future__ import annotations
 import json
 import os
 
+import pytest
+
 from faceatlas import cli
-from .conftest import FRONT_PHOTO, needs_front
+from .conftest import FRONT_PHOTO, PROFILE_PHOTO, needs_front
 
 
 @needs_front
@@ -27,10 +29,7 @@ def test_cli_end_to_end(tmp_path):
 
 @needs_front
 def test_cli_two_photo(tmp_path):
-    from .conftest import PROFILE_PHOTO
-    import os
     if not os.path.exists(PROFILE_PHOTO):
-        import pytest
         pytest.skip("no profile photo")
     rc = cli.main(["--front", FRONT_PHOTO, "--profile", PROFILE_PHOTO,
                    "-o", str(tmp_path), "--name", "smoke2"])

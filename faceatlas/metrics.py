@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .landmarks import Face, L, SYM_PAIRS
+from .landmarks import Face, SYM_PAIRS
 
 
 @dataclass

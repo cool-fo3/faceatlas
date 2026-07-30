@@ -48,6 +48,44 @@ faces (Farkas 1985; Khoshab 2022) and vary widely across ethnic groups (Wen 2015
 are observations, not problems. If anything here bothers you beyond curiosity, the right next step is a
 clinician or simply closing the tab — not an app."""
 
+GLOSSARY = [
+    ("Landmark", "One of the 478 points MediaPipe FaceMesh places on a face. Every front-view "
+                 "number here is arithmetic on landmark coordinates — nothing else."),
+    ("Silhouette / leading edge", "The outline of the head against the background in a profile "
+                                  "photo. The profile metrics are read off this curve, because the "
+                                  "landmark model does not work on true side views."),
+    ("Reference band", "A range taken from published measurements or a published aesthetic "
+                       "proposal. It describes what has been measured in some population — it is "
+                       "not a target and not a pass mark."),
+    ("Credible interval (CrI)", "The Bayesian equivalent of a confidence interval, used by Wen "
+                                "2015: the range the pooled population mean most plausibly lies "
+                                "in. It is a range for the AVERAGE, not the range of normal people."),
+    ("Canthus", "The corner of the eye. Inner canthi are the tear-duct corners; outer canthi are "
+                "the temple-side corners. Canthal tilt is the angle between them."),
+    ("Glabella", "The most forward point of the forehead between the brows."),
+    ("Nasion", "The deepest point of the bridge of the nose, between the eyes."),
+    ("Pronasale", "The tip of the nose."),
+    ("Subnasale", "Where the base of the nose meets the upper lip."),
+    ("Pogonion / menton", "The most forward point of the chin / the lowest point of the chin."),
+    ("Cervical point", "Where the underside of the chin meets the front of the neck."),
+    ("E-line (Ricketts)", "The straight line from nose tip to chin. Lip positions are described "
+                          "as millimetres in front of or behind it."),
+    ("fWHR", "Facial width-to-height ratio — cheekbone width divided by upper-face height. "
+             "Widely studied, and its measured effects are much smaller than popular accounts "
+             "suggest (Geniole 2015)."),
+    ("Facial index", "Face length divided by face width; it names a face shape (long / oval / "
+                     "round) and has no ideal value."),
+    ("Neoclassical canon", "A Renaissance-era rule of proportion (equal fifths, equal thirds…). "
+                           "Farkas measured real faces and found these canons fail in most of "
+                           "them — which is why faceatlas reports deviation without calling it a "
+                           "defect."),
+    ("Proxy landmark", "A point used because the true anatomical one is not visible in a photo: "
+                       "zygion (cheekbone), gonion (jaw corner) and trichion (hairline) are all "
+                       "proxies here, so metrics using them are approximations."),
+    ("Morph", "An AI-generated illustration of a grooming suggestion. Always watermarked "
+              "SYNTHETIC; never a photograph of you and never a prediction."),
+]
+
 LIMITATIONS = [
     "Single 2D photo: head pose, lens focal length and lighting all shift the numbers.",
     "Soft-tissue landmarks from MediaPipe FaceMesh — no bone-truth; several points (zygion, gonion, trichion) are proxies.",
@@ -114,6 +152,7 @@ def build(subject: str, out_html: str, front: FrontSection | None = None,
         f'<span class="because">— because: {html.escape(r["because"])}</span></div>' for r in recs)
     refs_html = "".join(f'<li id="ref-{k}">[{k}] {REFS[k]}</li>' for k in used_refs if k in REFS)
     lims = "".join(f"<li>{l}</li>" for l in LIMITATIONS)
+    gloss = "".join(f"<dt>{html.escape(t)}</dt><dd>{html.escape(d)}</dd>" for t, d in GLOSSARY)
 
     front_html = ""
     if front:
@@ -217,6 +256,8 @@ ul{{margin:.4em 0;padding-inline-start:20px}} li{{margin:.25em 0;font-size:.92em
 .rec{{background:#1a1a22;border-radius:8px;padding:10px 12px;margin:8px 0;font-size:.95em}}
 .prose{{background:#1a1a22;border-radius:10px;padding:4px 16px;font-size:.97em}}
 .prose p{{margin:.8em 0}}
+.gloss{{margin:.4em 0}} .gloss dt{{font-weight:600;font-size:.92em;margin-top:.7em;color:#cdd}}
+.gloss dd{{margin:.15em 0 0 0;font-size:.88em;color:#b8b8c2}}
 .because{{color:#889;font-size:.85em}}
 footer{{color:#667;font-size:.8em;margin-top:32px;text-align:center}}
 </style></head><body><div class="wrap">
@@ -239,6 +280,9 @@ footer{{color:#667;font-size:.8em;margin-top:32px;text-align:center}}
 <h2>Suggestions (grooming &amp; photography only)</h2>
 {recs_html}
 {morph_html}
+
+<h2>Glossary</h2>
+<dl class="gloss">{gloss}</dl>
 
 <h2>References</h2>
 <ul>{refs_html}</ul>

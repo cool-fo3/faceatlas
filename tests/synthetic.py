@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from faceatlas.landmarks import Face, L, MIDLINE_IDX, SYM_PAIRS
+from faceatlas.landmarks import Face, L, MIDLINE_IDX
 
 CX = 500.0  # midline x
 W, H = 1000, 1200

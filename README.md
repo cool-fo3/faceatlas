@@ -4,9 +4,13 @@
 
 Commercial "facial assessment" services sell PDF reports built from landmark geometry,
 literature lookups and templated prose. faceatlas is that pipeline as transparent open
-source: one photo in → 17 named geometric findings → annotated overlay → mirror
-composites → a self-contained HTML report where **every claim carries its citation and
-an honesty note about measurement reliability**.
+source: one or two photos in → 28 named geometric findings (17 front, 11 profile) →
+annotated overlays → mirror composites → a self-contained HTML report where **every
+claim carries its citation and an honesty note about measurement reliability**.
+
+Optional, all off by default and all local: ethnicity-specific reference norms, a
+plain-language section written by a local LLM that is machine-checked for invented
+claims, and watermarked "show me" illustrations of the grooming suggestions.
 
 ## What it deliberately is NOT
 
@@ -153,8 +157,22 @@ on the author's own photo, 2 of 3 were rejected (a beard render that also reshap
 mouth, and a brow render with no visible brow change). Morphs are only attempted on the
 front photo; Kontext is known to swap the nose in profile views.
 
+## Tests
+
+```bash
+./.venv/bin/pip install -e ".[dev]" && ./.venv/bin/pytest -q     # 81 tests
+```
+
+Tests needing a real photo skip on a fresh clone — `testdata/` is never committed, and
+neither is anything under `out/`. No photograph of a human is in this repository.
+
 ## Roadmap
-- Optional AI "show me" morphs for grooming suggestions via local FLUX Kontext — clearly watermarked as synthetic
+
+- Calibrated millimetre scale from a reference object in frame, replacing the
+  population-mean assumption behind profile mm values
+- More morph templates (only hair / beard / brow grooming exist today)
+- A second landmark backend so front-view proxies (zygion, gonion, trichion) can be
+  cross-checked rather than merely disclosed
 
 ## License
 
