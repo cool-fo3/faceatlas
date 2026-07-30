@@ -5,9 +5,26 @@ import base64
 import datetime
 import html
 import os
+from dataclasses import dataclass
 
 from .landmarks import Face
 from .metrics import Finding
+
+
+@dataclass
+class FrontSection:
+    face: Face
+    findings: list
+    overlay_png: str
+    mirror_right_png: str
+    mirror_left_png: str
+
+
+@dataclass
+class ProfileSection:
+    pface: object            # profile.ProfileFace (kept untyped to avoid an import cycle)
+    findings: list
+    overlay_png: str
 
 REFS = {
     "farkas1985": "Farkas LG et al. (1985). Vertical and horizontal proportions of the face… revision of neoclassical canons. <i>Plast Reconstr Surg</i> 75(3):328–38.",
@@ -62,17 +79,57 @@ def _card(fd: Finding) -> str:
     </div>"""
 
 
-def build(face: Face, findings: list[Finding], recs: list[dict], subject: str,
-          overlay_png: str, mirror_right_png: str, mirror_left_png: str, out_html: str) -> str:
+def build(subject: str, out_html: str, front: FrontSection | None = None,
+          prof: ProfileSection | None = None, recs: list[dict] | None = None) -> str:
+    if front is None and prof is None:
+        raise ValueError("report.build needs at least one of front/prof")
+    recs = recs or []
     date = datetime.date.today().isoformat()
-    used_refs = sorted({c for fd in findings for c in fd.citation.split(";")} | {"khoshab2022"})
-    quality = "".join(f"<li>{html.escape(q)}</li>" for q in face.quality_notes) or "<li>No quality warnings.</li>"
-    cards = "".join(_card(fd) for fd in findings)
+
+    all_findings = (front.findings if front else []) + (prof.findings if prof else [])
+    used_refs = sorted({c for fd in all_findings for c in fd.citation.split(";")} | {"khoshab2022"})
+    notes = (front.face.quality_notes if front else []) + (prof.pface.quality_notes if prof else [])
+    quality = "".join(f"<li>{html.escape(q)}</li>" for q in notes) or "<li>No quality warnings.</li>"
     recs_html = "".join(
         f'<div class="rec"><b>{html.escape(r["topic"])}:</b> {html.escape(r["text"])} '
         f'<span class="because">— because: {html.escape(r["because"])}</span></div>' for r in recs)
     refs_html = "".join(f'<li id="ref-{k}">[{k}] {REFS[k]}</li>' for k in used_refs if k in REFS)
     lims = "".join(f"<li>{l}</li>" for l in LIMITATIONS)
+
+    front_html = ""
+    if front:
+        cards = "".join(_card(fd) for fd in front.findings)
+        front_html = f"""
+<h2>Measurement overlay — front</h2>
+<div class="imgs">
+  <figure><img src="data:image/png;base64,{_b64(front.overlay_png)}" alt="overlay">
+  <figcaption>Detected landmarks: widths (green), eye lines &amp; fifths (blue), vertical proportions (purple)</figcaption></figure>
+</div>
+
+<h2>Front-view findings</h2>
+<div class="grid">{cards}</div>
+
+<h2>Symmetry — mirror composites</h2>
+<div class="imgs">
+  <figure><img src="data:image/png;base64,{_b64(front.mirror_right_png)}" alt="right composite">
+  <figcaption>Your RIGHT side, mirrored</figcaption></figure>
+  <figure><img src="data:image/png;base64,{_b64(front.mirror_left_png)}" alt="left composite">
+  <figcaption>Your LEFT side, mirrored</figcaption></figure>
+</div>
+<ul><li>Every face differs between these two — that is normal (Rhodes 1999). They are here to show <i>where</i> your asymmetry number comes from.</li></ul>"""
+
+    prof_html = ""
+    if prof:
+        pcards = "".join(_card(fd) for fd in prof.findings)
+        prof_html = f"""
+<h2>Measurement overlay — profile</h2>
+<div class="imgs">
+  <figure><img src="data:image/png;base64,{_b64(prof.overlay_png)}" alt="profile overlay">
+  <figcaption>Silhouette (yellow), E-line (green), facial plane (gray), nasofrontal rays (orange), submental line (pink)</figcaption></figure>
+</div>
+
+<h2>Profile-view findings</h2>
+<div class="grid">{pcards}</div>"""
 
     html_doc = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
@@ -110,25 +167,8 @@ footer{{color:#667;font-size:.8em;margin-top:32px;text-align:center}}
 <ul>{lims}</ul>
 <h2>Photo quality flags</h2>
 <ul>{quality}</ul>
-
-<h2>Measurement overlay</h2>
-<div class="imgs">
-  <figure><img src="data:image/png;base64,{_b64(overlay_png)}" alt="overlay">
-  <figcaption>Detected landmarks: widths (green), eye lines &amp; fifths (blue), vertical proportions (purple)</figcaption></figure>
-</div>
-
-<h2>Findings</h2>
-<div class="grid">{cards}</div>
-
-<h2>Symmetry — mirror composites</h2>
-<div class="imgs">
-  <figure><img src="data:image/png;base64,{_b64(mirror_right_png)}" alt="right composite">
-  <figcaption>Your RIGHT side, mirrored</figcaption></figure>
-  <figure><img src="data:image/png;base64,{_b64(mirror_left_png)}" alt="left composite">
-  <figcaption>Your LEFT side, mirrored</figcaption></figure>
-</div>
-<ul><li>Every face differs between these two — that is normal (Rhodes 1999). They are here to show <i>where</i> your asymmetry number comes from.</li></ul>
-
+{front_html}
+{prof_html}
 <h2>Suggestions (grooming &amp; photography only)</h2>
 {recs_html}
 

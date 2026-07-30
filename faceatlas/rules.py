@@ -10,8 +10,10 @@ from __future__ import annotations
 from .metrics import Finding
 
 
-def recommend(findings: dict[str, Finding]) -> list[dict]:
+def recommend(findings: dict[str, Finding],
+              profile_findings: dict[str, Finding] | None = None) -> list[dict]:
     recs: list[dict] = []
+    profile_findings = profile_findings or {}
 
     def add(topic, text, because):
         recs.append({"topic": topic, "text": text, "because": because})
@@ -52,6 +54,25 @@ def recommend(findings: dict[str, Finding]) -> list[dict]:
         add("Grooming", "An upper-lip-dominant lip pattern is uncommon; mustache styles that sit thin directly "
                         "on the lip line will emphasize it, fuller ones conceal it.",
             f"lip ratio {lips.display_value}")
+
+    ll = profile_findings.get("eline_lower")
+    if ll and ll.value > -1:
+        add("Beard", "Your lips sit at/ahead of the nose-chin line, which usually reads as a softer "
+                     "chin in profile; keeping some length at the chin (and a clean, defined neckline) "
+                     "adds visual projection without any intervention.",
+            f"E-line lower lip {ll.display_value}")
+
+    mcv = profile_findings.get("mentocervical")
+    if mcv and mcv.value > 95:
+        add("Beard", "An open chin-neck transition flattens the jawline in photos; a beard neckline "
+                     "set just above the natural crease sharpens it visually.",
+            f"mentocervical angle {mcv.display_value}")
+
+    nfr = profile_findings.get("nasofrontal")
+    if nfr and nfr.value > 130:
+        add("Hair", "A flatter brow-nose transition often photographs stronger with some fringe or "
+                    "texture breaking the forehead line in profile shots.",
+            f"nasofrontal angle {nfr.display_value}")
 
     add("Reality check",
         "Geometry is a minor input to how you come across. Skin condition, fitness, posture, grooming "

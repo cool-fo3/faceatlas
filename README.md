@@ -24,7 +24,7 @@ and that's a feature, not a disclaimer.
 ## Install
 
 ```bash
-python3 -m venv .venv && ./.venv/bin/pip install mediapipe opencv-python numpy
+python3 -m venv .venv && ./.venv/bin/pip install -e .
 mkdir -p models && curl -sL -o models/face_landmarker.task \
   "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task"
 ```
@@ -32,13 +32,22 @@ mkdir -p models && curl -sL -o models/face_landmarker.task \
 ## Use
 
 ```bash
-./.venv/bin/python -m faceatlas photo.jpg -o out/ --name "you"
-# → out/report.html (self-contained), metrics.json, overlay.png, mirror_*.png
+faceatlas photo.jpg -o out/ --name "you"          # front view
+faceatlas --profile side.jpg -o out/              # profile view
+faceatlas --front photo.jpg --profile side.jpg    # merged two-photo report
+# → out/report.html (self-contained), metrics.json, overlay.png(s), mirror_*.png
 ```
 
-Best input: front-facing, eyes level at the camera, neutral expression, even light,
-≥800px face height. The tool reports quality flags (head yaw/roll, low resolution)
-instead of silently pretending precision.
+Best front input: front-facing, eyes level at the camera, neutral expression, even
+light, ≥800px face height. Best profile input: a true ~90° side view against a plain
+background (the silhouette IS the measurement — busy backgrounds break it). The tool
+reports quality flags (head yaw/roll, hair overhang, facial-hair interference, low
+resolution) instead of silently pretending precision — and it rejects photos it
+cannot honestly measure rather than guessing (e.g. an oblique “profile”).
+
+`--lower-face-mm <yours>` calibrates profile millimetre values (E-line) if you know
+your real subnasale-to-chin height; otherwise a cited population mean is assumed and
+disclosed.
 
 ## How it works
 
@@ -49,9 +58,20 @@ composites → static HTML. No ML scoring model anywhere: every "beauty predicti
 dataset we audited (SCUT-FBP family) is non-commercial-only and answers the wrong
 question anyway.
 
+## Profile view — how and why it works differently
+
+MediaPipe FaceMesh is a near-frontal model and simply does not detect a true ~90°
+profile (verified: zero detections at any confidence). So the profile module doesn't
+use it: it segments the head against the background and reads the classical profile
+fiducials (nasion, pronasale, subnasale, the lips, pogonion, menton, cervical point)
+directly off the leading-edge silhouette curve — the same curve clinicians eyeball.
+From those: nasofrontal / nasolabial / nasofacial / mentocervical angles (Powell &
+Humphreys 1984) and Ricketts E-line lip positions (Ricketts 1968). The gonial (jaw
+corner) angle is deliberately NOT reported: soft-tissue gonion sits against hair and
+ear where a silhouette carries no information, and faceatlas does not guess.
+
 ## Roadmap
 
-- Profile-view module (gonial angle, E-line) — needs a second photo and honest pose gating
 - Ethnicity-aware reference bands from Wen 2015's meta-analysis tables (opt-in, self-declared)
 - Optional local-VLM prose section (ollama) — off by default
 - Optional AI "show me" morphs for grooming suggestions via local FLUX Kontext — clearly watermarked as synthetic
