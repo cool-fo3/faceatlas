@@ -10,7 +10,8 @@ from .conftest import FRONT_PHOTO, PROFILE_PHOTO, needs_front, needs_profile
 FIDUCIAL_ORDER = ["glabella", "nasion", "pronasale", "subnasale", "labrale_superius",
                   "labrale_inferius", "pogonion", "menton", "cervical"]
 EXPECTED_KEYS = {"nasofrontal", "nasolabial", "nasofacial", "mentocervical",
-                 "eline_lower", "eline_upper"}
+                 "eline_lower", "eline_upper", "nasomental", "facial_convexity",
+                 "total_facial_convexity", "nose_height_mm", "nasal_protrusion_mm"}
 
 
 @pytest.fixture(scope="module")
@@ -42,6 +43,7 @@ def test_profile_metrics_complete_and_cited(pface):
         assert np.isfinite(f.value), f.key
         for c in f.citation.split(";"):
             assert c in report.REFS, f"{f.key} cites unknown {c!r}"
+        assert f.band_label and f.verdict and f.confidence, f.key
         if f.unit == "deg":
             assert 0 < f.value < 180, f.key
 

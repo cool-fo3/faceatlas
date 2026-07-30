@@ -79,8 +79,26 @@ def _card(fd: Finding) -> str:
     </div>"""
 
 
+def norm_set_description(group: str | None, sex: str | None) -> str:
+    """One honest sentence naming the reference-band set the report actually used."""
+    from . import norms_wen2015
+    if group is None:
+        return ("Generic reference bands: classical anthropometric and aesthetic references "
+                "(Farkas, Powell &amp; Humphreys, Ricketts, Naini, Pallett), plus Wen 2015's "
+                "all-groups measured range for the profile metrics Wen covers. No ethnic norm "
+                "set was selected — pass --norms to use one.")
+    covered = norms_wen2015.coverage(group, sex)
+    sex_txt = sex if sex else "male and female intervals merged (no --sex given)"
+    return (f"Wen 2015 ethnicity-specific norms, self-declared group <b>{group}</b>, {sex_txt} — "
+            f"applied to {len(covered)} profile metrics ({', '.join(covered)}). All other bands "
+            "remain the generic classical references, because Wen 2015 reports absolute "
+            "millimetre and angle measurements, not the dimensionless ratios computed from a "
+            "single uncalibrated front photo.")
+
+
 def build(subject: str, out_html: str, front: FrontSection | None = None,
-          prof: ProfileSection | None = None, recs: list[dict] | None = None) -> str:
+          prof: ProfileSection | None = None, recs: list[dict] | None = None,
+          norm_set: str | None = None) -> str:
     if front is None and prof is None:
         raise ValueError("report.build needs at least one of front/prof")
     recs = recs or []
@@ -162,6 +180,9 @@ footer{{color:#667;font-size:.8em;margin-top:32px;text-align:center}}
 
 <h2>Read this first</h2>
 <div class="disclaimer">{DISCLAIMER}</div>
+
+<h2>Which reference bands this report used</h2>
+<div class="disclaimer">{norm_set or norm_set_description(None, None)}</div>
 
 <h2>Limitations of this analysis</h2>
 <ul>{lims}</ul>

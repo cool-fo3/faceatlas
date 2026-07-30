@@ -70,9 +70,37 @@ Humphreys 1984) and Ricketts E-line lip positions (Ricketts 1968). The gonial (j
 corner) angle is deliberately NOT reported: soft-tissue gonion sits against hair and
 ear where a silhouette carries no information, and faceatlas does not guess.
 
+## Ethnicity-aware bands (opt-in)
+
+```bash
+faceatlas --front f.jpg --profile p.jpg --norms Caucasian --sex male
+```
+
+`--norms {African,Asian,Caucasian}` swaps the classical aesthetic ranges for the
+**measured** population norms in Wen 2015 — a Bayesian meta-analysis of
+*photogrammetric* studies, i.e. norms measured on 2D photographs, the same modality
+faceatlas works in. Tables 2 and 3 are transcribed verbatim in
+`faceatlas/norms_wen2015.py`; cells the paper prints as ".." are `None`, never
+interpolated, and 20 of them are pinned in `tests/test_norms.py` against a manual
+re-read of the publisher's PDF.
+
+Honesty rules baked in:
+
+- **Default is off.** Without `--norms` you get the generic classical bands and their
+  existing caveats, plus Wen's all-groups measured range for the metrics Wen covers.
+- **Every report states which band set it used**, in its own section.
+- Norms apply only where Wen measured *the same quantity* faceatlas measures (9 profile
+  metrics). Wen reports absolute mm/degrees; the front-view ratios are dimensionless and
+  come from one uncalibrated photo, so no ethnic norm is applied to them and the report
+  says so. No band is ever synthesized by dividing or combining independent posterior
+  intervals.
+- If the paper has no cell for your exact group/sex (e.g. Asian male nasal tip
+  protrusion), the band **widens** and the label says it widened.
+- The paper's own caution ships with every normed finding: ethnicity/race is a crude
+  surrogate for facial form, and a self-declared group is not a biological measurement.
+
 ## Roadmap
 
-- Ethnicity-aware reference bands from Wen 2015's meta-analysis tables (opt-in, self-declared)
 - Optional local-VLM prose section (ollama) — off by default
 - Optional AI "show me" morphs for grooming suggestions via local FLUX Kontext — clearly watermarked as synthetic
 

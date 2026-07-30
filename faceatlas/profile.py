@@ -20,6 +20,7 @@ reported as a quality note instead of a guessed number.
 """
 from __future__ import annotations
 
+import dataclasses
 import math
 import os
 from dataclasses import dataclass, field
@@ -27,6 +28,7 @@ from dataclasses import dataclass, field
 import cv2
 import numpy as np
 
+from . import norms_wen2015
 from .metrics import Finding
 
 # Farkas 1994 anthropometric mean for lower-face height (subnasale->gnathion),
@@ -362,14 +364,48 @@ def _signed_dist_to_line(p: np.ndarray, a: np.ndarray, b: np.ndarray) -> float:
     return float(-cross / (np.linalg.norm(ab) + 1e-9))
 
 
-def compute_profile_metrics(pf: ProfileFace) -> list[Finding]:
+def compute_profile_metrics(pf: ProfileFace, group: str | None = None,
+                            sex: str | None = None, use_wen: bool = False) -> list[Finding]:
+    """Profile findings. `use_wen` swaps classical aesthetic bands for Wen 2015's
+    measured population norms; metrics that have no classical band always use Wen."""
     f: list[Finding] = []
+
+    def norm(fd: Finding, force: bool = False) -> Finding:
+        """Replace fd's band with the Wen 2015 band when asked (or when forced,
+        for metrics that have no classical aesthetic band at all)."""
+        if not (use_wen or force):
+            return fd
+        hit = norms_wen2015.lookup(fd.key, group, sex)
+        if hit is None and force:
+            # the paper has no cell for this exact group/sex — widen rather than
+            # invent one, and say so in the label (never silently substitute)
+            for g2, s2 in ((group, None), (None, None)):
+                hit = norms_wen2015.lookup(fd.key, g2, s2)
+                if hit:
+                    hit = {**hit, "basis": hit["basis"] + " — widened: Wen 2015 reports no cell for "
+                                                          f"{group}/{sex} for this measurement"}
+                    break
+        if hit is None:
+            return fd
+        lo, hi = hit["band"]
+        was = "" if force else f" Classical reference was: {fd.band_label}."
+        return dataclasses.replace(
+            fd, band=(lo, hi), band_label=hit["label"],
+            citation=("wen2015" if force else f"{fd.citation};wen2015"),
+            verdict=("Within this population's measured range" if lo <= fd.value <= hi else
+                     "Above this population's measured range" if fd.value > hi else
+                     "Below this population's measured range"),
+            confidence=(fd.confidence + f" Norm basis: {hit['basis']}.{was} Wen 2015's own caution: "
+                        "ethnicity/race is a crude surrogate for facial form, and self-declared "
+                        "group membership is not a biological measurement."),
+        )
+
     g, n, prn, sn = pf.p("glabella"), pf.p("nasion"), pf.p("pronasale"), pf.p("subnasale")
     ls, li, pog = pf.p("labrale_superius"), pf.p("labrale_inferius"), pf.p("pogonion")
     men, cer = pf.p("menton"), pf.p("cervical")
 
     nfr = _angle_at(n, g, prn)
-    f.append(Finding(
+    f.append(norm(Finding(
         "nasofrontal", "Nasofrontal angle (glabella–nasion–nose tip)", round(nfr, 1), "deg",
         (115, 130), "Powell & Humphreys aesthetic range 115–130°",
         "Within the classical aesthetic range" if 115 <= nfr <= 130 else
@@ -378,13 +414,13 @@ def compute_profile_metrics(pf: ProfileFace) -> list[Finding]:
         "powell1984",
         "Glabella is read from the visible brow silhouette; hair overhang or strong brow ridges "
         "shift this several degrees. The 'range' is one 1984 aesthetic proposal, not biology.",
-    ))
+    )))
 
     # nasolabial: columella tangent (just above subnasale) vs upper-lip direction
     col_y = int(sn[1] - max(6, (sn[1] - prn[1]) * 0.45))
     col = np.array([pf.curve[col_y], col_y])
     nlb = _angle_at(sn, col, ls)
-    f.append(Finding(
+    f.append(norm(Finding(
         "nasolabial", "Nasolabial angle (columella–subnasale–upper lip)", round(nlb, 1), "deg",
         (90, 120), "commonly cited aesthetic range 90–120°",
         "Within the commonly cited range" if 90 <= nlb <= 120 else
@@ -393,10 +429,10 @@ def compute_profile_metrics(pf: ProfileFace) -> list[Finding]:
         "powell1984;naini2011",
         "Measured on the silhouette: a mustache sits ON this landmark and can swing the angle "
         "substantially. Clinical measurement palpates the actual columella.",
-    ))
+    )))
 
     nfa = _line_angle(g, pog, n, prn)
-    f.append(Finding(
+    f.append(norm(Finding(
         "nasofacial", "Nasofacial angle (facial plane vs nasal dorsum)", round(nfa, 1), "deg",
         (30, 40), "Powell & Humphreys aesthetic range 30–40°",
         "Within the classical aesthetic range" if 30 <= nfa <= 40 else
@@ -404,10 +440,10 @@ def compute_profile_metrics(pf: ProfileFace) -> list[Finding]:
         "Nose projects less than the classical proposal",
         "powell1984",
         "Depends on both glabella and pogonion reads — see their notes; ±3° is honest noise here.",
-    ))
+    )))
 
     mcv = _line_angle(g, pog, men, cer)
-    f.append(Finding(
+    f.append(norm(Finding(
         "mentocervical", "Mentocervical angle (facial plane vs submental line)", round(mcv, 1), "deg",
         (80, 95), "Powell & Humphreys aesthetic range 80–95°",
         "Within the classical aesthetic range" if 80 <= mcv <= 95 else
@@ -416,10 +452,10 @@ def compute_profile_metrics(pf: ProfileFace) -> list[Finding]:
         "powell1984",
         "The cervical point comes from where the silhouette settles into the neck — posture "
         "(chin up/down) moves this by more than most anatomy does.",
-    ))
+    )))
 
     ll_mm = _signed_dist_to_line(li, prn, pog) * pf.mm_per_px * -1  # + = in front of E-line
-    f.append(Finding(
+    f.append(norm(Finding(
         "eline_lower", "Ricketts E-line — lower lip", round(ll_mm, 1), "mm",
         (-7, -1), "Ricketts: lower lip ≈4 mm behind the E-line (±3 mm, adults)",
         "Lower lip sits in the Ricketts adult reference zone" if -7 <= ll_mm <= -1 else
@@ -429,16 +465,56 @@ def compute_profile_metrics(pf: ProfileFace) -> list[Finding]:
         "ricketts1968",
         "Sign convention: negative = behind the nose-chin line. Millimetres use the estimated "
         "scale (see quality flags); beard stubble on lip or chin shifts this directly.",
-    ))
+    )))
     ul_mm = _signed_dist_to_line(ls, prn, pog) * pf.mm_per_px * -1
-    f.append(Finding(
+    f.append(norm(Finding(
         "eline_upper", "Ricketts E-line — upper lip", round(ul_mm, 1), "mm",
         None, "descriptive — Ricketts defined the reference for the lower lip; the upper lip "
               "normally sits slightly further behind",
         "Upper lip is behind the E-line" if ul_mm < 0 else "Upper lip touches or passes the E-line",
         "ricketts1968",
         "Same scale and beard caveats as the lower-lip value.",
-    ))
+    )))
+
+    # --- metrics Wen 2015 measures directly (no classical band; Wen always applies) ---
+    nmt = _angle_at(prn, n, pog)
+    f.append(norm(Finding(
+        "nasomental", "Nasomental angle (nasion–nose tip–chin)", round(nmt, 1), "deg",
+        None, "", "", "wen2015",
+        "Uses the nose tip as the vertex, so it is insensitive to the glabella read — one of the "
+        "more robust silhouette angles here.",
+    ), force=True))
+
+    fcx = _angle_at(sn, g, pog)
+    f.append(norm(Finding(
+        "facial_convexity", "Angle of facial convexity (glabella–subnasale–chin)", round(fcx, 1), "deg",
+        None, "", "", "wen2015",
+        "Depends directly on the glabella read; if the quality flags mention hair overhang, expect "
+        "this to read more convex (smaller) than a clinical measurement would.",
+    ), force=True))
+
+    tfc = _angle_at(prn, g, pog)
+    f.append(norm(Finding(
+        "total_facial_convexity", "Angle of total facial convexity (glabella–nose tip–chin)",
+        round(tfc, 1), "deg", None, "", "", "wen2015",
+        "Same glabella caveat as the previous angle, but the longer rays make it less sensitive.",
+    ), force=True))
+
+    nose_h = float(np.linalg.norm(sn - n)) * pf.mm_per_px
+    f.append(norm(Finding(
+        "nose_height_mm", "Nose height (nasion→subnasale)", round(nose_h, 1), "mm",
+        None, "", "", "wen2015",
+        "Millimetres come from the estimated photo scale (see quality flags), so a ±10% scale error "
+        "moves this value directly — compare the shape of the comparison, not the last digit.",
+    ), force=True))
+
+    prot = float(np.linalg.norm(prn - sn)) * pf.mm_per_px
+    f.append(norm(Finding(
+        "nasal_protrusion_mm", "Nasal tip protrusion (subnasale→nose tip)", round(prot, 1), "mm",
+        None, "", "", "wen2015",
+        "Same estimated-scale caveat. Wen 2015 has no Asian male value for this measurement, so a "
+        "declared Asian male norm falls back to the wider available range.",
+    ), force=True))
     return f
 
 

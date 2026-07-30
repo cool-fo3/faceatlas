@@ -37,7 +37,7 @@ def test_cli_two_photo(tmp_path):
     assert rc == 0
     data = json.loads((tmp_path / "metrics.json").read_text())
     assert len(data["findings"]) >= 17
-    assert len(data["profile_findings"]) == 6
+    assert len(data["profile_findings"]) == 11
     html_doc = (tmp_path / "report.html").read_text()
     assert "Front-view findings" in html_doc
     assert "Profile-view findings" in html_doc
