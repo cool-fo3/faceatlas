@@ -1,0 +1,140 @@
+"""Self-contained HTML report: disclaimer first, then measured -> cited norm -> verdict."""
+from __future__ import annotations
+
+import base64
+import datetime
+import html
+import os
+
+from .landmarks import Face
+from .metrics import Finding
+
+REFS = {
+    "farkas1985": "Farkas LG et al. (1985). Vertical and horizontal proportions of the face… revision of neoclassical canons. <i>Plast Reconstr Surg</i> 75(3):328–38.",
+    "farkas1994": "Farkas LG (1994). <i>Anthropometry of the Head and Face</i>, 2nd ed. Raven Press.",
+    "khoshab2022": "Khoshab N et al. (2022). Historical Tools of Anthropometric Facial Assessment… <i>Aesthet Surg J</i> 42(1):NP1–NP10.",
+    "wen2015": "Wen YF et al. (2015). Inter-Ethnic/Racial Facial Variations: A Systematic Review and Bayesian Meta-Analysis. <i>PLoS ONE</i> 10(8):e0134525.",
+    "geniole2015": "Geniole SN et al. (2015). Evidence from Meta-Analyses of the Facial Width-to-Height Ratio… <i>PLoS ONE</i> 10(7):e0132726.",
+    "bashour2007": "Bashour M, Geist C (2007). Is medial canthal tilt a powerful cue for facial attractiveness? <i>Ophthal Plast Reconstr Surg</i> 23(1):52–6.",
+    "rhee2012": "Rhee SC, Woo KS, Kwon B (2012). Biometric study of eyelid shape and dimensions of different races… <i>Aesthetic Plast Surg</i> 36(5):1236–45.",
+    "pallett2010": "Pallett PM, Link S, Lee K (2010). New “golden” ratios for facial beauty. <i>Vision Res</i> 50(2):149–54.",
+    "naini2011": "Naini FB (2011). <i>Facial Aesthetics: Concepts &amp; Clinical Diagnosis</i>. Wiley-Blackwell.",
+    "rhodes1999": "Rhodes G et al. (1999). Facial symmetry and the perception of beauty. <i>Psychon Bull Rev</i> 5:659–69.",
+}
+
+DISCLAIMER = """faceatlas measures geometry in one photograph. It is not medical advice, not a diagnosis,
+not a beauty score, and not a statement about your worth. The 'reference bands' below come from published
+anthropometric literature whose own authors report that classical ideals fail in most real, attractive
+faces (Farkas 1985; Khoshab 2022) and vary widely across ethnic groups (Wen 2015). Numbers outside a band
+are observations, not problems. If anything here bothers you beyond curiosity, the right next step is a
+clinician or simply closing the tab — not an app."""
+
+LIMITATIONS = [
+    "Single 2D photo: head pose, lens focal length and lighting all shift the numbers.",
+    "Soft-tissue landmarks from MediaPipe FaceMesh — no bone-truth; several points (zygion, gonion, trichion) are proxies.",
+    "No neutral-head-position control, unlike clinical cephalometry.",
+    "Reference bands are population descriptions, mostly from specific ethnic samples — they are not targets.",
+]
+
+
+def _b64(path: str) -> str:
+    with open(path, "rb") as fh:
+        return base64.b64encode(fh.read()).decode()
+
+
+def _card(fd: Finding) -> str:
+    if fd.in_band is None:
+        badge, cls = "descriptive", "desc"
+    elif fd.in_band:
+        badge, cls = "in reference band", "ok"
+    else:
+        badge, cls = "outside reference band", "note"
+    cites = "".join(f'<a href="#ref-{c}">[{c}]</a> ' for c in fd.citation.split(";"))
+    return f"""
+    <div class="card {cls}">
+      <div class="row"><span class="mname">{html.escape(fd.name)}</span><span class="badge">{badge}</span></div>
+      <div class="val">{fd.display_value}</div>
+      <div class="band">{html.escape(fd.band_label)} {cites}</div>
+      <div class="verdict">{html.escape(fd.verdict)}</div>
+      <div class="conf">{html.escape(fd.confidence)}</div>
+    </div>"""
+
+
+def build(face: Face, findings: list[Finding], recs: list[dict], subject: str,
+          overlay_png: str, mirror_right_png: str, mirror_left_png: str, out_html: str) -> str:
+    date = datetime.date.today().isoformat()
+    used_refs = sorted({c for fd in findings for c in fd.citation.split(";")} | {"khoshab2022"})
+    quality = "".join(f"<li>{html.escape(q)}</li>" for q in face.quality_notes) or "<li>No quality warnings.</li>"
+    cards = "".join(_card(fd) for fd in findings)
+    recs_html = "".join(
+        f'<div class="rec"><b>{html.escape(r["topic"])}:</b> {html.escape(r["text"])} '
+        f'<span class="because">— because: {html.escape(r["because"])}</span></div>' for r in recs)
+    refs_html = "".join(f'<li id="ref-{k}">[{k}] {REFS[k]}</li>' for k in used_refs if k in REFS)
+    lims = "".join(f"<li>{l}</li>" for l in LIMITATIONS)
+
+    html_doc = f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>faceatlas — {html.escape(subject)}</title>
+<style>
+:root{{color-scheme:dark}}
+body{{margin:0;background:#101014;color:#e8e8ec;font-family:-apple-system,'Segoe UI',sans-serif;line-height:1.5}}
+.wrap{{max-width:860px;margin:0 auto;padding:24px 16px}}
+h1{{font-size:1.5em;margin:.2em 0}} h2{{font-size:1.15em;margin:1.6em 0 .5em;color:#9ad}}
+.disclaimer{{background:#1c1c26;border-left:3px solid #9ad;border-radius:8px;padding:14px 16px;font-size:.95em;color:#c8c8d2}}
+ul{{margin:.4em 0;padding-inline-start:20px}} li{{margin:.25em 0;font-size:.92em;color:#b8b8c2}}
+.imgs{{display:flex;gap:12px;flex-wrap:wrap}} .imgs figure{{flex:1 1 240px;margin:0}}
+.imgs img{{width:100%;border-radius:10px}} figcaption{{font-size:.85em;color:#99a;text-align:center;padding-top:4px}}
+.grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}}
+.card{{background:#1a1a22;border-radius:10px;padding:12px 14px;border-top:2px solid #444}}
+.card.ok{{border-top-color:#4a4}} .card.note{{border-top-color:#c93}} .card.desc{{border-top-color:#77c}}
+.row{{display:flex;justify-content:space-between;gap:8px;align-items:baseline}}
+.mname{{font-weight:600;font-size:.95em}} .badge{{font-size:.72em;color:#99a;white-space:nowrap}}
+.val{{font-size:1.5em;font-weight:700;margin:4px 0}}
+.band{{font-size:.82em;color:#9ad}} .band a{{color:#78b;text-decoration:none;font-size:.85em}}
+.verdict{{font-size:.92em;margin-top:4px}}
+.conf{{font-size:.8em;color:#889;margin-top:6px;border-top:1px solid #26262e;padding-top:6px}}
+.rec{{background:#1a1a22;border-radius:8px;padding:10px 12px;margin:8px 0;font-size:.95em}}
+.because{{color:#889;font-size:.85em}}
+footer{{color:#667;font-size:.8em;margin-top:32px;text-align:center}}
+</style></head><body><div class="wrap">
+<h1>faceatlas report — {html.escape(subject)}</h1>
+<div style="color:#889;font-size:.9em">{date} · geometry-only analysis · runs 100% locally · MIT open source</div>
+
+<h2>Read this first</h2>
+<div class="disclaimer">{DISCLAIMER}</div>
+
+<h2>Limitations of this analysis</h2>
+<ul>{lims}</ul>
+<h2>Photo quality flags</h2>
+<ul>{quality}</ul>
+
+<h2>Measurement overlay</h2>
+<div class="imgs">
+  <figure><img src="data:image/png;base64,{_b64(overlay_png)}" alt="overlay">
+  <figcaption>Detected landmarks: widths (green), eye lines &amp; fifths (blue), vertical proportions (purple)</figcaption></figure>
+</div>
+
+<h2>Findings</h2>
+<div class="grid">{cards}</div>
+
+<h2>Symmetry — mirror composites</h2>
+<div class="imgs">
+  <figure><img src="data:image/png;base64,{_b64(mirror_right_png)}" alt="right composite">
+  <figcaption>Your RIGHT side, mirrored</figcaption></figure>
+  <figure><img src="data:image/png;base64,{_b64(mirror_left_png)}" alt="left composite">
+  <figcaption>Your LEFT side, mirrored</figcaption></figure>
+</div>
+<ul><li>Every face differs between these two — that is normal (Rhodes 1999). They are here to show <i>where</i> your asymmetry number comes from.</li></ul>
+
+<h2>Suggestions (grooming &amp; photography only)</h2>
+{recs_html}
+
+<h2>References</h2>
+<ul>{refs_html}</ul>
+<footer>faceatlas · no scores, no cloud, no surgery talk · generated locally</footer>
+</div></body></html>"""
+    os.makedirs(os.path.dirname(os.path.abspath(out_html)), exist_ok=True)
+    with open(out_html, "w") as fh:
+        fh.write(html_doc)
+    return out_html
