@@ -19,6 +19,8 @@ REFS = {
     "rhee2012": "Rhee SC, Woo KS, Kwon B (2012). Biometric study of eyelid shape and dimensions of different races… <i>Aesthetic Plast Surg</i> 36(5):1236–45.",
     "pallett2010": "Pallett PM, Link S, Lee K (2010). New “golden” ratios for facial beauty. <i>Vision Res</i> 50(2):149–54.",
     "naini2011": "Naini FB (2011). <i>Facial Aesthetics: Concepts &amp; Clinical Diagnosis</i>. Wiley-Blackwell.",
+    "powell1984": "Powell N, Humphreys B (1984). <i>Proportions of the Aesthetic Face</i>. Thieme-Stratton.",
+    "ricketts1968": "Ricketts RM (1968). Esthetics, environment, and the law of lip relation. <i>Am J Orthod</i> 54(4):272–89.",
     "rhodes1999": "Rhodes G et al. (1999). Facial symmetry and the perception of beauty. <i>Psychon Bull Rev</i> 5:659–69.",
 }
 

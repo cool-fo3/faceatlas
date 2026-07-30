@@ -32,6 +32,8 @@ class Finding:
             return f"{self.value:+.1f}°"
         if self.unit == "%":
             return f"{self.value:.1f}%"
+        if self.unit == "mm":
+            return f"{self.value:+.1f} mm"
         return f"{self.value:.2f}"
 
     @property
