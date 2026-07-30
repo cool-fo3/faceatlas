@@ -14,7 +14,8 @@ import json
 import os
 import sys
 
-from . import landmarks, metrics, norms_wen2015, overlay, profile, prose, report, rules
+from . import (landmarks, metrics, morphs, norms_wen2015, overlay, profile, prose,
+               report, rules)
 
 
 def main(argv=None):
@@ -47,6 +48,14 @@ def main(argv=None):
     ap.add_argument("--prose-image", action="store_true",
                     help="Also send the photo to the prose model. Off by default on purpose: a "
                          "model that can see the photo describes things nothing measured.")
+    ap.add_argument("--morphs", action="store_true",
+                    help="Render one LOCAL FLUX Kontext image per grooming suggestion, every "
+                         "output visibly watermarked SYNTHETIC. Needs a local ComfyUI.")
+    ap.add_argument("--morph-host", default=morphs.DEFAULT_HOST,
+                    help="ComfyUI base URL for --morphs (default: %(default)s)")
+    ap.add_argument("--morph-workflow", default=None,
+                    help="ComfyUI API-format Kontext workflow JSON "
+                         "(default: the one shipped in workflows/)")
     ap.add_argument("--refresh", action="store_true",
                     help="Recompute cached --prose/--morphs outputs instead of reusing them. "
                          "(Caching exists so prose and morphs can be produced in separate runs — "
@@ -132,13 +141,39 @@ def main(argv=None):
     if prose_pack:
         payload["prose"] = prose_pack
 
+    morph_pack = None
+    morph_cache = os.path.join(args.out, "morphs", "morphs.json")
+    if args.morphs:
+        if not front_path:
+            print("faceatlas: --morphs needs a front photo; skipped", file=sys.stderr)
+        elif os.path.exists(morph_cache) and not args.refresh:
+            with open(morph_cache) as fh:
+                morph_pack = json.load(fh)
+            print(f"  morphs:  reused cached {morph_cache} (--refresh to regenerate)")
+        else:
+            try:
+                morph_pack = morphs.generate(
+                    front_path, recs, args.out, host=args.morph_host,
+                    workflow_path=args.morph_workflow, model_path=args.model)
+                with open(morph_cache, "w") as fh:
+                    json.dump(morph_pack, fh, indent=2)
+                print(f"  morphs:  {len(morph_pack['accepted'])} accepted, "
+                      f"{len(morph_pack['rejected'])} rejected")
+                for r in morph_pack["rejected"]:
+                    print(f"    rejected {r['slug']}: {r['reason'][:110]}")
+            except morphs.MorphsUnavailable as e:
+                print(f"faceatlas: morphs skipped — {e}", file=sys.stderr)
+                payload["morphs_skipped"] = str(e)
+    if morph_pack:
+        payload["morphs"] = morph_pack
+
     json_path = os.path.join(args.out, "metrics.json")
     with open(json_path, "w") as fh:
         json.dump(payload, fh, indent=2)
 
     html_path = report.build(args.name, os.path.join(args.out, "report.html"),
                              front=front_pack, prof=prof_pack, recs=recs, norm_set=norm_set,
-                             prose_pack=prose_pack)
+                             prose_pack=prose_pack, morph_pack=morph_pack)
 
     n = len(front_by_key) + len(prof_by_key)
     print(f"faceatlas: {n} findings")

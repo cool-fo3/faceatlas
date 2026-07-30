@@ -98,7 +98,8 @@ def norm_set_description(group: str | None, sex: str | None) -> str:
 
 def build(subject: str, out_html: str, front: FrontSection | None = None,
           prof: ProfileSection | None = None, recs: list[dict] | None = None,
-          norm_set: str | None = None, prose_pack: dict | None = None) -> str:
+          norm_set: str | None = None, prose_pack: dict | None = None,
+          morph_pack: dict | None = None) -> str:
     if front is None and prof is None:
         raise ValueError("report.build needs at least one of front/prof")
     recs = recs or []
@@ -151,6 +152,32 @@ only to restate and connect the findings above, and its output was machine-check
 observations and terms that do not appear in those findings; text that fails that check is discarded
 rather than shown. It is still generated text: the measurements above, not this section, are the
 report.</div>"""
+
+    morph_html = ""
+    if morph_pack and (morph_pack.get("accepted") or morph_pack.get("rejected")):
+        figs = "".join(
+            f'<figure><img src="data:image/png;base64,{_b64(m["path"])}" alt="{html.escape(m["slug"])} morph">'
+            f'<figcaption><b>{html.escape(m["topic"])}</b> — synthetic illustration'
+            f'</figcaption></figure>' for m in morph_pack.get("accepted", []) if m.get("path"))
+        rej = morph_pack.get("rejected", [])
+        rej_html = ""
+        if rej:
+            items = "".join(f"<li><b>{html.escape(r['slug'])}</b>: {html.escape(r['reason'][:240])}</li>"
+                            for r in rej)
+            rej_html = (f"<p class=\"conf\">{len(rej)} render(s) were generated and then "
+                        f"<b>discarded</b> because they failed the identity check or errored — "
+                        f"they are not shown here (kept in <code>morphs/rejected/</code> for "
+                        f"inspection):</p><ul>{items}</ul>")
+        body = (f'<div class="imgs">{figs}</div>' if figs else
+                "<p>No morph passed the identity check, so none is shown.</p>")
+        morph_html = f"""
+<h2>&quot;Show me&quot; — synthetic grooming illustrations</h2>
+<div class="disclaimer"><b>Every image below is AI-generated and is NOT a photograph of you.</b>
+They are watermarked SYNTHETIC for that reason. They illustrate the grooming suggestions above —
+a local image model\u2019s guess at one version of that change, not a prediction of how you would
+actually look, and not a target. Generated entirely on local hardware.</div>
+{body}
+{rej_html}"""
 
     prof_html = ""
     if prof:
@@ -211,6 +238,7 @@ footer{{color:#667;font-size:.8em;margin-top:32px;text-align:center}}
 {prose_html}
 <h2>Suggestions (grooming &amp; photography only)</h2>
 {recs_html}
+{morph_html}
 
 <h2>References</h2>
 <ul>{refs_html}</ul>

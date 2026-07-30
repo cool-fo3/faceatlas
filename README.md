@@ -121,6 +121,38 @@ validator has to throw away. `--prose-image` opts into the vision path anyway.
 produced in separate runs; `--refresh` recomputes. That matters on a single-GPU box
 where an LLM and an image model cannot be resident at the same time.
 
+## "Show me" morphs (opt-in, local FLUX Kontext)
+
+```bash
+faceatlas --front f.jpg --morphs --morph-host http://your-comfyui:8188
+```
+
+For each grooming suggestion that has a template (hair, beard, brow grooming) this
+renders one image via a **local** ComfyUI running FLUX Kontext — `workflows/
+flux_kontext_edit_api.json` is included; it needs `flux1-kontext-dev` (GGUF is fine),
+`t5xxl_fp8` + `clip_l`, and the Flux `ae.safetensors` VAE in your ComfyUI.
+
+Every output is **visibly watermarked SYNTHETIC** — a top banner, a bottom label, and
+repeated diagonal stamps — because an unmarked morph is a fake photo of a real person.
+There is no template for anything surgical or anatomical, so `--morphs` cannot be aimed
+at one. Renders are queued strictly one at a time and remain cancellable from ComfyUI's
+own queue.
+
+Each render then has to survive two gates before it is shown:
+
+1. **Identity** — landmark-derived, scale-invariant ratios must match the original
+   (grooming does not move bone geometry). This is deliberately not a face-recognition
+   embedding: those ship non-commercial weights, and faceatlas stays MIT-clean.
+2. **Targeted change** — the difference must be *concentrated in the region the
+   instruction targets*. A render that leaves the brows alone and merely reflows the hair
+   is rejected: displayed under a suggestion, it would imply a change it does not contain.
+
+Failures go to `morphs/rejected/` with the reason recorded, and the report says how many
+were discarded and why rather than quietly showing fewer images. **Expect rejections** —
+on the author's own photo, 2 of 3 were rejected (a beard render that also reshaped the
+mouth, and a brow render with no visible brow change). Morphs are only attempted on the
+front photo; Kontext is known to swap the nose in profile views.
+
 ## Roadmap
 - Optional AI "show me" morphs for grooming suggestions via local FLUX Kontext — clearly watermarked as synthetic
 
