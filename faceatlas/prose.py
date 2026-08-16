@@ -21,11 +21,12 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import re
 import urllib.error
 import urllib.request
 
-DEFAULT_HOST = "http://statius:11434"
+DEFAULT_HOST = os.environ.get("FACEATLAS_OLLAMA_HOST", "http://localhost:11434")
 DEFAULT_MODEL = "qwen3:32b"              # text path; think:false honored
 DEFAULT_VISION_MODEL = "haervwe/GLM-4.6V-Flash-9B:latest"
 

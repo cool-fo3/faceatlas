@@ -30,7 +30,7 @@ import urllib.request
 import cv2
 import numpy as np
 
-DEFAULT_HOST = "http://statius:8188"
+DEFAULT_HOST = os.environ.get("FACEATLAS_COMFY_HOST", "http://localhost:8188")
 DEFAULT_WORKFLOW = os.path.join(os.path.dirname(__file__), "..", "workflows",
                                 "flux_kontext_edit_api.json")
 WATERMARK_TEXT = "SYNTHETIC"
